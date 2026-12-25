@@ -1,0 +1,2400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>My Notes — Simple Visual Notepad</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-dark: #0A0A0A;
+      --surface-dark: #1A1A1A;
+      --border-dark: #2A2A2A;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #000000;
+      color: #FFFFFF;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    /* Atmospheric Space-to-Horizon Background */
+    #appBackdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(1px 1px at 12% 16%, rgba(255, 255, 255, 0.55), transparent),
+        radial-gradient(1px 1px at 28% 8%, rgba(255, 255, 255, 0.4), transparent),
+        radial-gradient(1.3px 1.3px at 45% 23%, rgba(255, 255, 255, 0.5), transparent),
+        radial-gradient(1px 1px at 67% 13%, rgba(255, 255, 255, 0.45), transparent),
+        radial-gradient(1.2px 1.2px at 84% 21%, rgba(255, 255, 255, 0.5), transparent),
+        radial-gradient(1px 1px at 19% 35%, rgba(255, 255, 255, 0.35), transparent),
+        radial-gradient(1px 1px at 56% 39%, rgba(255, 255, 255, 0.4), transparent),
+        radial-gradient(1.2px 1.2px at 78% 34%, rgba(255, 255, 255, 0.45), transparent),
+        radial-gradient(1px 1px at 34% 48%, rgba(255, 255, 255, 0.35), transparent),
+        radial-gradient(1px 1px at 91% 45%, rgba(255, 255, 255, 0.4), transparent),
+        radial-gradient(1px 1px at 8% 53%, rgba(255, 255, 255, 0.35), transparent),
+        radial-gradient(1px 1px at 62% 57%, rgba(255, 255, 255, 0.3), transparent),
+        linear-gradient(
+          180deg,
+          #000000 0%,
+          #01030a 20%,
+          #040b24 36%,
+          #0a1d5c 50%,
+          #184ec0 63%,
+          #4fa2f7 74%,
+          #d7efff 83%,
+          #e8f5ff 87%,
+          #9cd1ff 94%,
+          #66b3ff 100%
+        );
+      animation: bgZoomOut 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    /* Smooth Zoom-Out Entrance Effect on App Load / Reload */
+    .app-zoom-out {
+      animation: appZoomOut 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
+      transform-origin: center top;
+    }
+
+    @keyframes appZoomOut {
+      0% {
+        opacity: 0;
+        transform: scale(1.12);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    @keyframes bgZoomOut {
+      0% {
+        opacity: 0.7;
+        transform: scale(1.14);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    /* Hide scrollbar for horizontal rows */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Unified Note Page Container */
+    #notePageCanvas {
+      position: relative;
+      min-height: 360px;
+      border-radius: 22px;
+      transition: box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+
+    /* Rich Text Editor Layer */
+    #noteBody {
+      outline: none;
+      min-height: 360px;
+      line-height: 1.72;
+      word-break: break-word;
+      padding: 12px 10px 60px 10px;
+      position: relative;
+      z-index: 1;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* Keyboard-Hidden Selection Mode visual cue */
+    #noteBody.keys-hidden-mode {
+      border-radius: 18px;
+      background-color: rgba(255, 255, 255, 0.22);
+      box-shadow: inset 0 0 0 2px rgba(17, 17, 17, 0.14);
+    }
+
+    #noteBody:empty::before {
+      content: attr(data-placeholder);
+      color: rgba(17, 17, 17, 0.38);
+      pointer-events: none;
+    }
+
+    #noteBody ul {
+      list-style-type: disc;
+      padding-left: 24px;
+      margin: 8px 0;
+    }
+
+    #noteBody mark,
+    #noteBody .note-highlight,
+    #noteBody span[style*="background-color"] {
+      padding: 1px 5px;
+      border-radius: 6px;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+
+    /* Font size modes */
+    .editor-size-small { font-size: 14px; }
+    .editor-size-medium { font-size: 17px; }
+    .editor-size-large { font-size: 22px; }
+
+    /* Interactive Checklist Items */
+    .todo-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 8px 0;
+    }
+
+    .todo-check {
+      width: 24px;
+      height: 24px;
+      min-width: 24px;
+      border-radius: 50%;
+      border: 2px solid rgba(17, 17, 17, 0.45);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      margin-top: 2px;
+      transition: all 0.15s ease;
+      background: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .todo-check[data-checked="true"] {
+      background-color: #111111;
+      border-color: #111111;
+    }
+
+    .todo-check[data-checked="true"]::after {
+      content: "";
+      width: 6px;
+      height: 10px;
+      border: solid #FFFFFF;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+      margin-bottom: 2px;
+    }
+
+    .todo-item[data-checked="true"] .todo-text {
+      text-decoration: line-through;
+      opacity: 0.52;
+    }
+
+    .todo-text {
+      flex: 1;
+      outline: none;
+    }
+
+    /* Full-Page & Sketch Box Vector SVG Overlay Layer */
+    #shapesSvg,
+    #sketchBoxSvg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 5;
+      overflow: visible;
+    }
+
+    #shapesSvg.mode-write,
+    #sketchBoxSvg.mode-write {
+      pointer-events: none;
+    }
+
+    #shapesSvg.mode-shapes,
+    #sketchBoxSvg.mode-shapes {
+      pointer-events: auto;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    #shapesSvg.mode-shapes.tool-select,
+    #sketchBoxSvg.mode-shapes.tool-select {
+      cursor: default;
+    }
+
+    .shape-el {
+      transition: opacity 0.12s ease;
+    }
+
+    .shape-selected {
+      filter: drop-shadow(0 0 5px rgba(17, 17, 17, 0.5));
+    }
+
+    /* Subtle visual frame when in Draw Mode */
+    #notePageCanvas.shapes-active {
+      box-shadow: inset 0 0 0 2px rgba(17, 17, 17, 0.18);
+      background-color: rgba(255, 255, 255, 0.18);
+    }
+
+    /* Dedicated Sketch Box with clean subtle dot grid */
+    #sketchBoxCanvas {
+      position: relative;
+      min-height: 270px;
+      border-radius: 22px;
+      background-color: rgba(255, 255, 255, 0.62);
+      background-image: radial-gradient(rgba(17, 17, 17, 0.15) 1px, transparent 1px);
+      background-size: 18px 18px;
+      border: 2px solid rgba(17, 17, 17, 0.12);
+      overflow: hidden;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    #sketchBoxCanvas.shapes-active {
+      border-color: rgba(17, 17, 17, 0.42);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Smooth animations */
+    .view-transition {
+      animation: fadeUp 0.2s ease-out;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .fab-glow {
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.18);
+    }
+
+    .note-card {
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .note-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.25);
+    }
+    .note-card:active {
+      transform: scale(0.985);
+    }
+  </style>
+</head>
+<body class="min-h-screen text-white selection:bg-[#FFE14D] selection:text-[#111111]">
+
+  <!-- Fixed Atmospheric Sky-Horizon Background -->
+  <div id="appBackdrop" aria-hidden="true"></div>
+
+  <!-- ===================================================================== -->
+  <!-- 1. HOME SCREEN (ATMOSPHERIC GRADIENT DASHBOARD)                       -->
+  <!-- ===================================================================== -->
+  <div id="homeView" class="relative z-10 app-zoom-out min-h-screen pb-32 px-4 sm:px-6 lg:px-10 max-w-6xl mx-auto">
+    <!-- Top Header -->
+    <header class="pt-7 pb-4 flex items-center justify-between gap-3">
+      <div>
+        <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight leading-none text-white">My Notes</h1>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <!-- Search Toggle -->
+        <button id="searchToggleBtn" type="button" aria-label="Search notes" class="w-11 h-11 rounded-full bg-[#1E1E1E]/90 hover:bg-[#2A2A2A] border border-white/15 flex items-center justify-center transition active:scale-95">
+          <svg class="w-5 h-5 text-white/90" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path stroke-linecap="round" d="M20 20l-3.5-3.5"></path>
+          </svg>
+        </button>
+
+        <!-- Backup / Templates Menu -->
+        <button id="menuBtn" type="button" aria-label="Templates and Backup" class="w-11 h-11 rounded-full bg-[#1E1E1E]/90 hover:bg-[#2A2A2A] border border-white/15 flex items-center justify-center transition active:scale-95">
+          <svg class="w-5 h-5 text-white/90" fill="currentColor" viewBox="0 0 24 24">
+            <circle cx="9" cy="9" r="2"></circle>
+            <circle cx="15" cy="9" r="2"></circle>
+            <circle cx="9" cy="15" r="2"></circle>
+            <circle cx="15" cy="15" r="2"></circle>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Expandable Search Bar -->
+    <div id="searchBarWrap" class="hidden mb-4 view-transition">
+      <div class="relative flex items-center">
+        <svg class="w-5 h-5 text-white/40 absolute left-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path stroke-linecap="round" d="M20 20l-3.5-3.5"></path>
+        </svg>
+        <input id="searchInput" type="text" placeholder="Search your notes..." class="w-full bg-[#161616]/90 backdrop-blur-md text-white placeholder-white/40 rounded-full pl-11 pr-11 py-3 border border-white/15 focus:outline-none focus:border-white/50 text-base">
+        <button id="clearSearchBtn" type="button" class="hidden absolute right-3 w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 text-sm">
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <!-- Filter Pills Row -->
+    <div class="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-5 pt-1">
+      <button type="button" data-filter="all" class="filter-pill flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold border border-white bg-white/15 backdrop-blur-md text-white transition whitespace-nowrap">
+        <span>All</span>
+        <span id="countAll" class="text-xs px-2 py-0.5 rounded-full bg-white/15 text-white">0</span>
+      </button>
+
+      <button type="button" data-filter="important" class="filter-pill flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold border border-white/15 bg-black/30 backdrop-blur-md text-white/75 hover:text-white transition whitespace-nowrap">
+        <span>Important</span>
+        <span id="countImportant" class="text-xs px-2 py-0.5 rounded-full bg-white/10 text-white/80">0</span>
+      </button>
+
+      <button type="button" data-filter="todo" class="filter-pill flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold border border-white/15 bg-black/30 backdrop-blur-md text-white/75 hover:text-white transition whitespace-nowrap">
+        <span>To-Do</span>
+        <span id="countTodo" class="text-xs px-2 py-0.5 rounded-full bg-white/10 text-white/80">0</span>
+      </button>
+
+      <button type="button" data-filter="folders" class="filter-pill flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold border border-white/15 bg-black/30 backdrop-blur-md text-white/75 hover:text-white transition whitespace-nowrap">
+        <span>📁 Templates</span>
+        <span id="countTemplates" class="text-xs px-2 py-0.5 rounded-full bg-white/10 text-white/80">0</span>
+      </button>
+    </div>
+
+    <!-- Notes Grid -->
+    <main id="notesGrid" class="grid grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6"></main>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden flex-col items-center justify-center text-center py-20 px-4">
+      <div class="w-16 h-16 rounded-full bg-[#1A1A1A]/85 border border-white/15 flex items-center justify-center mb-4">
+        <svg class="w-8 h-8 text-white/60" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m6-6H6"></path>
+        </svg>
+      </div>
+      <h3 class="text-lg font-bold text-white mb-1">No notes here yet</h3>
+      <p class="text-sm text-white/70 max-w-xs mb-5">Tap the big + button below to write a note, or load starter templates.</p>
+      <button id="emptyLoadTemplatesBtn" type="button" class="px-5 py-2.5 rounded-full bg-white text-[#111111] font-bold text-sm hover:opacity-90 transition active:scale-95">
+        Load Starter Templates
+      </button>
+    </div>
+
+    <!-- Floating Bottom Center Control (+ New Note) -->
+    <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center justify-center">
+      <button id="newNoteBtn" type="button" aria-label="Create new note" class="fab-glow w-16 h-16 rounded-full bg-[#141414]/95 backdrop-blur-md text-white hover:bg-white hover:text-[#111111] flex items-center justify-center transition-all duration-200 active:scale-90">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m7-7H5"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 2. UNIFIED NOTE EDITOR VIEW (WRITE & DRAW MODES + OPTIONAL SKETCH BOX)-->
+  <!-- ===================================================================== -->
+  <div id="editorView" class="hidden relative z-10 min-h-screen text-[#111111] transition-colors duration-300 pb-44">
+    <div class="max-w-[780px] mx-auto px-4 sm:px-7 pt-4">
+
+      <!-- Editor Top Bar -->
+      <div class="flex items-center justify-between gap-2 pb-3">
+        <!-- Left: Back + Save Status -->
+        <div class="flex items-center gap-2.5">
+          <button id="backBtn" type="button" aria-label="Back to all notes" class="w-11 h-11 rounded-full bg-black/10 hover:bg-black/15 flex items-center justify-center transition active:scale-95">
+            <svg class="w-5 h-5 text-[#111111]" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path>
+            </svg>
+          </button>
+          <span id="saveStatus" class="text-xs font-bold px-3 py-1.5 rounded-full bg-black/10 text-[#111111]/80">Saved</span>
+        </div>
+
+        <!-- Right: Undo/Redo, Heart, Delete (Thumb-friendly 44x44px) -->
+        <div class="flex items-center gap-2">
+          <button id="editorUndoBtn" type="button" aria-label="Undo" title="Undo" class="w-11 h-11 rounded-full bg-black/10 hover:bg-black/15 flex items-center justify-center transition active:scale-95">
+            <svg class="w-5 h-5 text-[#111111]" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 14l-4-4 4-4"></path>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 10h10a4 4 0 010 8h-3"></path>
+            </svg>
+          </button>
+
+          <button id="editorRedoBtn" type="button" aria-label="Redo" title="Redo" class="w-11 h-11 rounded-full bg-black/10 hover:bg-black/15 flex items-center justify-center transition active:scale-95">
+            <svg class="w-5 h-5 text-[#111111]" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 14l4-4-4-4"></path>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 10H9a4 4 0 000 8h3"></path>
+            </svg>
+          </button>
+
+          <button id="editorHeartBtn" type="button" aria-label="Mark as Important" class="w-11 h-11 rounded-full bg-black/10 hover:bg-black/15 flex items-center justify-center transition active:scale-95">
+            <svg id="editorHeartIcon" class="w-5 h-5 text-[#111111]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 016.364 0L12 7.636l1.318-1.318a4.5 4.5 0 116.364 6.364L12 20.364l-7.682-7.682a4.5 4.5 0 010-6.364z"></path>
+            </svg>
+          </button>
+
+          <button id="deleteNoteBtn" type="button" aria-label="Delete note" class="w-11 h-11 rounded-full bg-black/10 hover:bg-red-500/20 hover:text-red-700 flex items-center justify-center transition active:scale-95">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Clear Top "Write" vs. "Draw" Switch + Mobile Keyboard Lock Button -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3.5 mb-2 border-b border-black/10">
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="inline-flex items-center p-1 rounded-full bg-black/10" role="tablist" aria-label="Editor Mode">
+            <button id="writeModeBtn" type="button" role="tab" aria-selected="true" class="min-h-[44px] px-4 sm:px-5 py-2 rounded-full text-sm font-extrabold flex items-center gap-1.5 transition active:scale-95 bg-[#111111] text-white shadow-sm">
+              <span>✏️</span>
+              <span>Write</span>
+            </button>
+            <button id="drawModeBtn" type="button" role="tab" aria-selected="false" class="min-h-[44px] px-4 sm:px-5 py-2 rounded-full text-sm font-extrabold flex items-center gap-1.5 transition active:scale-95 text-[#111111]/70 hover:text-[#111111]">
+              <span>🎨</span>
+              <span>Draw</span>
+            </button>
+          </div>
+
+          <!-- Put Keyboard Down Button (Fixes Mobile Keyboard Pop-Up While Highlighting/Coloring) -->
+          <button id="toggleKeyboardBtn" type="button" class="min-h-[44px] px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold bg-black/10 hover:bg-black/15 text-[#111111] flex items-center gap-1.5 transition active:scale-95">
+            <span id="toggleKeyboardIcon">⌨️</span>
+            <span id="toggleKeyboardLabel">Hide Keyboard</span>
+          </button>
+        </div>
+
+        <span id="modeHintText" class="text-xs font-semibold text-[#111111]/65 px-1">Typing &amp; scrolling — drawing locked</span>
+      </div>
+
+      <!-- Editable Title -->
+      <input id="noteTitle" type="text" placeholder="Title..." class="w-full bg-transparent text-3xl sm:text-4xl font-extrabold tracking-tight text-[#111111] placeholder-[#111111]/35 focus:outline-none mb-2 px-1">
+
+      <!-- UNIFIED NOTE PAGE CANVAS: Rich Text + Optional Page Overlay Shapes -->
+      <div id="notePageCanvas">
+        <!-- Layer 1: Rich Text ContentEditable -->
+        <div id="noteBody" contenteditable="true" spellcheck="true" data-placeholder="Start typing here... Tap 'Hide Keyboard' to select &amp; highlight cleanly on mobile, or switch to 'Draw' at the top." class="text-[#111111] font-medium editor-size-medium"></div>
+
+        <!-- Layer 2: Full-Page Vector SVG Overlay -->
+        <svg id="shapesSvg" class="mode-write" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+
+      <!-- OPTIONAL SEPARATE SKETCH BOX SECTION -->
+      <div class="mt-5">
+        <!-- Add Sketch Box Button (shown when sketch box is hidden) -->
+        <button id="addSketchBoxBtn" type="button" class="w-full min-h-[52px] py-3 px-4 rounded-2xl border-2 border-dashed border-black/20 hover:border-black/40 hover:bg-black/5 text-sm font-bold text-[#111111]/75 flex items-center justify-center gap-2 transition active:scale-[0.99]">
+          <span class="text-lg leading-none">＋</span>
+          <span>Add Sketch Box (Draw cleanly below your text)</span>
+        </button>
+
+        <!-- Dedicated Sketch Box Container -->
+        <div id="sketchBoxContainer" class="hidden view-transition">
+          <div class="flex items-center justify-between gap-2 mb-2 px-1">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-extrabold text-[#111111]">🎨 Sketch Box</span>
+              <span id="sketchBoxDrawPrompt" class="text-xs font-semibold text-[#111111]/60 bg-black/10 px-2.5 py-1 rounded-full">Switch to Draw mode to sketch</span>
+            </div>
+            <button id="removeSketchBoxBtn" type="button" class="min-h-[36px] px-3 py-1 rounded-full text-xs font-bold bg-black/10 hover:bg-red-500/20 hover:text-red-700 text-[#111111]/75 transition">
+              Remove
+            </button>
+          </div>
+
+          <div id="sketchBoxCanvas">
+            <svg id="sketchBoxSvg" class="mode-write" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- POPOVER PALETTES (Above Bottom Toolbar — Never Steals Focus)        -->
+    <!-- =================================================================== -->
+    <!-- Text Color Popover -->
+    <div id="textColorPopover" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-40 bg-[#141414] text-white rounded-2xl px-4 py-3.5 shadow-2xl border border-white/15 view-transition max-w-[94vw]">
+      <div class="flex items-center justify-between gap-4 mb-2.5">
+        <span class="text-xs font-bold text-white/75">Select words &amp; tap Text Color</span>
+        <button type="button" data-close-popover class="text-xs font-bold text-white/60 hover:text-white px-2 py-0.5 rounded-full bg-white/10">Done</button>
+      </div>
+      <div id="textColorDots" class="flex items-center justify-center flex-wrap gap-2.5"></div>
+    </div>
+
+    <!-- Highlight Color Popover -->
+    <div id="highlightColorPopover" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-40 bg-[#141414] text-white rounded-2xl px-4 py-3.5 shadow-2xl border border-white/15 view-transition max-w-[94vw]">
+      <div class="flex items-center justify-between gap-4 mb-2.5">
+        <span class="text-xs font-bold text-white/75">Select words &amp; tap Highlight</span>
+        <button type="button" data-close-popover class="text-xs font-bold text-white/60 hover:text-white px-2 py-0.5 rounded-full bg-white/10">Done</button>
+      </div>
+      <div id="highlightColorDots" class="flex items-center justify-center flex-wrap gap-2.5"></div>
+    </div>
+
+    <!-- Card Background Color Popover -->
+    <div id="cardColorPopover" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-40 bg-[#141414] text-white rounded-2xl px-4 py-3.5 shadow-2xl border border-white/15 view-transition max-w-[94vw]">
+      <div class="flex items-center justify-between gap-4 mb-2.5">
+        <span class="text-xs font-bold text-white/75">Note Card Color</span>
+        <button type="button" data-close-popover class="text-xs font-bold text-white/60 hover:text-white px-2 py-0.5 rounded-full bg-white/10">Done</button>
+      </div>
+      <div id="cardColorDots" class="flex items-center justify-center flex-wrap gap-2.5"></div>
+    </div>
+
+    <!-- Shape Ink Color Popover -->
+    <div id="shapeColorPopover" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-40 bg-[#141414] text-white rounded-2xl px-4 py-3.5 shadow-2xl border border-white/15 view-transition max-w-[94vw]">
+      <div class="flex items-center justify-between gap-4 mb-2.5">
+        <span class="text-xs font-bold text-white/75">Drawing &amp; Shape Color</span>
+        <button type="button" data-close-popover class="text-xs font-bold text-white/60 hover:text-white px-2 py-0.5 rounded-full bg-white/10">Done</button>
+      </div>
+      <div id="shapeColorDots" class="flex items-center justify-center flex-wrap gap-2.5"></div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- SINGLE CONTEXT-AWARE FLOATING BOTTOM DARK PILL TOOLBAR              -->
+    <!-- =================================================================== -->
+    <div id="bottomToolbarWrap" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[96%] max-w-[640px]">
+      <div class="bg-[#141414]/95 backdrop-blur-md text-white rounded-full px-3 sm:px-4 py-2 shadow-2xl border border-white/15">
+
+        <!-- GROUP A: WRITE MODE TOOLS -->
+        <div id="writeToolsGroup" class="flex items-center justify-between gap-1 overflow-x-auto no-scrollbar">
+          <!-- Bold -->
+          <button id="toolBoldBtn" type="button" class="min-w-[54px] min-h-[50px] flex flex-col items-center justify-center px-2 py-1 rounded-2xl hover:bg-white/10 transition active:scale-95">
+            <span class="text-base font-extrabold leading-none h-5 flex items-center">B</span>
+            <span class="text-[11px] text-white/75 font-semibold mt-1">Bold</span>
+          </button>
+
+          <!-- Text Color -->
+          <button id="toolTextColorBtn" type="button" class="min-w-[54px] min-h-[50px] flex flex-col items-center justify-center px-2 py-1 rounded-2xl hover:bg-white/10 transition active:scale-95">
+            <span class="text-base font-extrabold leading-none h-5 flex flex-col items-center justify-center">
+              <span>A</span>
+              <span id="activeTextColorBar" class="w-4 h-1 rounded-full bg-white mt-0.5"></span>
+            </span>
+            <span class="text-[11px] text-white/75 font-semibold mt-1">Color</span>
+          </button>
+
+          <!-- Highlight Color -->
+          <button id="toolHighlightBtn" type="button" class="min-w-[62px] min-h-[50px] flex flex-col items-center justify-center px-2 py-1 rounded-2xl hover:bg-white/10 transition active:scale-95">
+            <span id="activeHighlightBadge" class="w-6 h-5 rounded-md bg-[#FFE14D] text-[#111111] text-xs font-extrabold flex items-center justify-center">H</span>
+            <span class="text-[11px] text-white/75 font-semibold mt-1">Highlight</span>
+          </button>
+
+          <!-- Font Size -->
+          <button id="toolSizeBtn" type="button" class="min-w-[56px] min-h-[50px] flex flex-col items-center justify-center px-2 py-1 rounded-2xl hover:bg-white/10 transition active:scale-95">
+            <span class="text-sm font-bold leading-none h-5 flex items-center">Aa</span>
+            <span id="toolSizeLabel" class="text-[11px] text-white/75 font-semibold mt-1">Medium</span>
+          </button>
+
+          <!-- Checklist -->
+          <button id="toolCheckBtn" type="button" class="min-w-[54px] min-h-[50px] flex flex-col items-center justify-center px-2 py-1 rounded-2xl hover:bg-white/10 transition active:scale-95">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 12.5l2.2 2.2 4.8-5.2"></path>
+            </svg>
+            <span class="text-[11px] text-white/75 font-semibold mt-1">Check</span>
+          </button>
+
+          <!-- Card Color -->
+          <button id="toolCardColorBtn" type="button" class="min-w-[54px] min-h-[50px] flex flex-col items-center justify-center px-2 py-1 rounded-2xl hover:bg-white/10 transition active:scale-95">
+            <span id="toolCardColorSwatch" class="w-5 h-5 rounded-full border-2 border-white/80 bg-[#F8F0D1]"></span>
+            <span class="text-[11px] text-white/75 font-semibold mt-1">Card</span>
+          </button>
+        </div>
+
+        <!-- GROUP B: DRAW MODE TOOLS -->
+        <div id="drawToolsGroup" class="hidden flex items-center justify-between gap-1 overflow-x-auto no-scrollbar">
+          <!-- Pen -->
+          <button type="button" data-shape-tool="pen" class="shape-tool-btn min-w-[52px] min-h-[50px] flex flex-col items-center justify-center px-2 py-1 rounded-2xl bg-white text-[#111111] transition active:scale-95">
+            <span class="text-base leading-none h-5 flex items-center">✒️</span>
+            <span class="text-[11px] font-bold mt-1">Pen</span>
+          </button>
+
+          <!-- Box -->
+          <button type="button" data-shape-tool="box" class="shape-tool-btn min-w-[52px] min-h-[50px] flex flex-col items-center justify-center px-2 py-1 rounded-2xl hover:bg-white/10 text-white/80 transition active:scale-95">
+            <span class="text-base leading-none h-5 flex items-center">▢</span>
+            <span class="text-[11px] font-semibold mt-1">Box</span>
+          </button>
+
+          <!-- Circle -->
+          <button type="button" data-shape-tool="circle" class="shape-tool-btn min-w-[52px] min-h-[50px] flex flex-col items-center justify-center px-2 py-1 rounded-2xl hover:bg-white/10 text-white/80 transition active:scale-95">
+            <span class="text-base leading-none h-5 flex items-center">◯</span>
+            <span class="text-[11px] font-semibold mt-1">Circle</span>
+          </button>
+
+          <!-- Arrow -->
+          <button type="button" data-shape-tool="arrow" class="shape-tool-btn min-w-[52px] min-h-[50px] flex flex-col items-center justify-center px-2 py-1 rounded-2xl hover:bg-white/10 text-white/80 transition active:scale-95">
+            <span class="text-base leading-none h-5 flex items-center">↗</span>
+            <span class="text-[11px] font-semibold mt-1">Arrow</span>
+          </button>
+
+          <!-- Move -->
+          <button type="button" data-shape-tool="select" class="shape-tool-btn min-w-[52px] min-h-[50px] flex flex-col items-center justify-center px-2 py-1 rounded-2xl hover:bg-white/10 text-white/80 transition active:scale-95">
+            <span class="text-base leading-none h-5 flex items-center">✋</span>
+            <span class="text-[11px] font-semibold mt-1">Move</span>
+          </button>
+
+          <!-- Shape Ink Color -->
+          <button id="toolShapeColorBtn" type="button" class="min-w-[52px] min-h-[50px] flex flex-col items-center justify-center px-2 py-1 rounded-2xl hover:bg-white/10 transition active:scale-95">
+            <span id="activeShapeColorSwatch" class="w-5 h-5 rounded-full border-2 border-white bg-[#111111]"></span>
+            <span class="text-[11px] text-white/75 font-semibold mt-1">Color</span>
+          </button>
+
+          <!-- Delete Selected Shape (only shown when a shape is selected) -->
+          <button id="deleteSelectedShapeBtn" type="button" class="hidden min-w-[52px] min-h-[50px] flex flex-col items-center justify-center px-2 py-1 rounded-2xl bg-red-500/25 hover:bg-red-500/35 text-red-200 transition active:scale-95">
+            <span class="text-base leading-none h-5 flex items-center">🗑️</span>
+            <span class="text-[11px] font-bold mt-1">Remove</span>
+          </button>
+
+          <!-- Undo Shape -->
+          <button id="undoShapeBtn" type="button" class="min-w-[52px] min-h-[50px] flex flex-col items-center justify-center px-2 py-1 rounded-2xl hover:bg-white/10 text-white/80 transition active:scale-95">
+            <span class="text-base leading-none h-5 flex items-center">↩</span>
+            <span class="text-[11px] font-semibold mt-1">Undo</span>
+          </button>
+
+          <!-- Clear Shapes -->
+          <button id="clearShapesBtn" type="button" class="min-w-[52px] min-h-[50px] flex flex-col items-center justify-center px-2 py-1 rounded-2xl hover:bg-red-500/20 text-red-300 transition active:scale-95">
+            <span class="text-base leading-none h-5 flex items-center">✕</span>
+            <span class="text-[11px] font-semibold mt-1">Clear</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 3. TEMPLATES, BACKUP & RESTORE MODAL                                  -->
+  <!-- ===================================================================== -->
+  <div id="backupModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#181818] border border-[#2C2C2C] rounded-[28px] w-full max-w-sm p-6 text-white shadow-2xl view-transition">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-extrabold">Templates &amp; Backup</h2>
+        <button id="closeBackupModal" type="button" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm">✕</button>
+      </div>
+      <p class="text-sm text-white/65 mb-5 leading-relaxed">
+        Your notes save automatically on this browser with zero login. You can also load starter templates or download a backup anytime.
+      </p>
+
+      <div class="space-y-3">
+        <button id="addTemplatesBtn" type="button" class="w-full py-3.5 px-4 rounded-2xl bg-[#A8E6A3] text-[#111111] font-bold text-sm hover:opacity-95 transition flex items-center justify-center gap-2">
+          <span>📁 Add 3 Starter Templates</span>
+        </button>
+
+        <button id="exportBtn" type="button" class="w-full py-3.5 px-4 rounded-2xl bg-[#FCD849] text-[#111111] font-bold text-sm hover:opacity-95 transition flex items-center justify-center gap-2">
+          <span>Download Backup File</span>
+        </button>
+
+        <label class="w-full py-3.5 px-4 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-bold text-sm transition cursor-pointer flex items-center justify-center gap-2">
+          <span>Restore From File</span>
+          <input id="importInput" type="file" accept=".json" class="hidden">
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 4. DELETE CONFIRMATION MODAL                                          -->
+  <!-- ===================================================================== -->
+  <div id="deleteModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#181818] border border-[#2C2C2C] rounded-[28px] w-full max-w-xs p-6 text-white shadow-2xl view-transition text-center">
+      <h3 class="text-lg font-extrabold mb-2">Delete this note?</h3>
+      <p class="text-sm text-white/60 mb-6">This cannot be undone.</p>
+      <div class="flex items-center gap-3">
+        <button id="cancelDeleteBtn" type="button" class="flex-1 py-3 rounded-2xl bg-white/10 hover:bg-white/15 font-bold text-sm transition">Cancel</button>
+        <button id="confirmDeleteBtn" type="button" class="flex-1 py-3 rounded-2xl bg-[#F58253] text-[#111111] hover:opacity-90 font-bold text-sm transition">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 5. TOAST NOTIFICATION                                                 -->
+  <!-- ===================================================================== -->
+  <div id="toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-[#141414] text-white border border-white/15 px-5 py-2.5 rounded-full text-sm font-semibold shadow-xl text-center max-w-[90vw]"></div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT APPLICATION LOGIC                                          -->
+  <!-- ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // --- Constants & Color Palettes ---
+      const STORAGE_KEY = 'my_notes_unified_ai_v2';
+      const TEMPLATE_SEED_KEY = 'my_notes_templates_v3_seeded';
+      const TEMPLATE_TRIM_KEY = 'my_notes_templates_v5_three_only';
+
+      const CARD_COLORS = [
+        { name: 'Cream', hex: '#F8F0D1' },
+        { name: 'Coral', hex: '#F58253' },
+        { name: 'Sunny Yellow', hex: '#FCD849' },
+        { name: 'Mint Green', hex: '#A8E6A3' },
+        { name: 'Sky Blue', hex: '#94C5F8' },
+        { name: 'Soft Lavender', hex: '#D6BCFA' }
+      ];
+
+      const TEXT_COLORS = [
+        { name: 'Black', hex: '#111111' },
+        { name: 'Dark Red', hex: '#B91C1C' },
+        { name: 'Royal Blue', hex: '#1D4ED8' },
+        { name: 'Forest Green', hex: '#15803D' },
+        { name: 'Deep Purple', hex: '#6D28D9' },
+        { name: 'Burnt Orange', hex: '#C2410C' },
+        { name: 'Teal', hex: '#0F766E' },
+        { name: 'Gray', hex: '#525252' }
+      ];
+
+      const HIGHLIGHT_COLORS = [
+        { name: 'Yellow', hex: '#FFE14D' },
+        { name: 'Bright Green', hex: '#86EFAC' },
+        { name: 'Pink', hex: '#F9A8D4' },
+        { name: 'Sky Blue', hex: '#7DD3FC' },
+        { name: 'Peach', hex: '#FDBA74' },
+        { name: 'Lavender', hex: '#D8B4FE' },
+        { name: 'Remove', hex: 'transparent' }
+      ];
+
+      const SHAPE_COLORS = [
+        { name: 'Black', hex: '#111111' },
+        { name: 'Red', hex: '#DC2626' },
+        { name: 'Blue', hex: '#2563EB' },
+        { name: 'Green', hex: '#16A34A' },
+        { name: 'Orange', hex: '#EA580C' },
+        { name: 'Purple', hex: '#7C3AED' }
+      ];
+
+      const FONT_SIZES = [
+        { key: 'small', label: 'Small', cls: 'editor-size-small' },
+        { key: 'medium', label: 'Medium', cls: 'editor-size-medium' },
+        { key: 'large', label: 'Large', cls: 'editor-size-large' }
+      ];
+
+      // --- State ---
+      let notes = [];
+      let currentFilter = 'all';
+      let searchQuery = '';
+      let activeNoteId = null;
+
+      // Editor Mode, Keyboard-Hidden Mode & Saved Selection
+      let editorMode = 'write'; // 'write' | 'shapes'
+      let keyboardHiddenMode = false; // When true, user can select & highlight on mobile with ZERO keyboard popups
+      let savedRange = null;
+      let saveTimer = null;
+
+      // Per-Note Undo/Redo History Stack
+      let historyStack = [];
+      let historyIndex = -1;
+
+      // Shapes State
+      let activeShapeTool = 'pen'; // 'pen' | 'box' | 'circle' | 'arrow' | 'select'
+      let activeShapeColor = '#111111';
+      let selectedShape = null; // { target: 'page' | 'sketch', id: string }
+      let activeDrawTarget = 'page';
+      let lastDrawnTarget = 'page';
+      let isPointerDown = false;
+      let draftShape = null;
+      let dragOffset = null;
+
+      // --- DOM Elements ---
+      const homeView = document.getElementById('homeView');
+      const editorView = document.getElementById('editorView');
+      const notesGrid = document.getElementById('notesGrid');
+      const emptyState = document.getElementById('emptyState');
+      const emptyLoadTemplatesBtn = document.getElementById('emptyLoadTemplatesBtn');
+
+      const searchToggleBtn = document.getElementById('searchToggleBtn');
+      const searchBarWrap = document.getElementById('searchBarWrap');
+      const searchInput = document.getElementById('searchInput');
+      const clearSearchBtn = document.getElementById('clearSearchBtn');
+      const filterPills = document.querySelectorAll('.filter-pill');
+      const countAll = document.getElementById('countAll');
+      const countImportant = document.getElementById('countImportant');
+      const countTodo = document.getElementById('countTodo');
+      const countTemplates = document.getElementById('countTemplates');
+
+      const newNoteBtn = document.getElementById('newNoteBtn');
+      const backBtn = document.getElementById('backBtn');
+      const saveStatus = document.getElementById('saveStatus');
+      const editorUndoBtn = document.getElementById('editorUndoBtn');
+      const editorRedoBtn = document.getElementById('editorRedoBtn');
+      const editorHeartBtn = document.getElementById('editorHeartBtn');
+      const editorHeartIcon = document.getElementById('editorHeartIcon');
+      const deleteNoteBtn = document.getElementById('deleteNoteBtn');
+
+      // Top Write / Draw Toggle Switch + Hide Keyboard Button
+      const writeModeBtn = document.getElementById('writeModeBtn');
+      const drawModeBtn = document.getElementById('drawModeBtn');
+      const toggleKeyboardBtn = document.getElementById('toggleKeyboardBtn');
+      const toggleKeyboardIcon = document.getElementById('toggleKeyboardIcon');
+      const toggleKeyboardLabel = document.getElementById('toggleKeyboardLabel');
+      const modeHintText = document.getElementById('modeHintText');
+
+      const noteTitle = document.getElementById('noteTitle');
+      const notePageCanvas = document.getElementById('notePageCanvas');
+      const noteBody = document.getElementById('noteBody');
+      const shapesSvg = document.getElementById('shapesSvg');
+
+      // Dedicated Sketch Box Elements
+      const addSketchBoxBtn = document.getElementById('addSketchBoxBtn');
+      const sketchBoxContainer = document.getElementById('sketchBoxContainer');
+      const sketchBoxDrawPrompt = document.getElementById('sketchBoxDrawPrompt');
+      const removeSketchBoxBtn = document.getElementById('removeSketchBoxBtn');
+      const sketchBoxCanvas = document.getElementById('sketchBoxCanvas');
+      const sketchBoxSvg = document.getElementById('sketchBoxSvg');
+
+      // Single Context-Aware Bottom Toolbar
+      const bottomToolbarWrap = document.getElementById('bottomToolbarWrap');
+      const writeToolsGroup = document.getElementById('writeToolsGroup');
+      const drawToolsGroup = document.getElementById('drawToolsGroup');
+
+      // Write Tools
+      const toolBoldBtn = document.getElementById('toolBoldBtn');
+      const toolTextColorBtn = document.getElementById('toolTextColorBtn');
+      const activeTextColorBar = document.getElementById('activeTextColorBar');
+      const toolHighlightBtn = document.getElementById('toolHighlightBtn');
+      const activeHighlightBadge = document.getElementById('activeHighlightBadge');
+      const toolSizeBtn = document.getElementById('toolSizeBtn');
+      const toolSizeLabel = document.getElementById('toolSizeLabel');
+      const toolCheckBtn = document.getElementById('toolCheckBtn');
+      const toolCardColorBtn = document.getElementById('toolCardColorBtn');
+      const toolCardColorSwatch = document.getElementById('toolCardColorSwatch');
+
+      // Draw Tools
+      const shapeToolBtns = document.querySelectorAll('.shape-tool-btn');
+      const toolShapeColorBtn = document.getElementById('toolShapeColorBtn');
+      const activeShapeColorSwatch = document.getElementById('activeShapeColorSwatch');
+      const deleteSelectedShapeBtn = document.getElementById('deleteSelectedShapeBtn');
+      const undoShapeBtn = document.getElementById('undoShapeBtn');
+      const clearShapesBtn = document.getElementById('clearShapesBtn');
+
+      // Popovers
+      const textColorPopover = document.getElementById('textColorPopover');
+      const textColorDots = document.getElementById('textColorDots');
+      const highlightColorPopover = document.getElementById('highlightColorPopover');
+      const highlightColorDots = document.getElementById('highlightColorDots');
+      const cardColorPopover = document.getElementById('cardColorPopover');
+      const cardColorDots = document.getElementById('cardColorDots');
+      const shapeColorPopover = document.getElementById('shapeColorPopover');
+      const shapeColorDots = document.getElementById('shapeColorDots');
+
+      // Modals & Toast
+      const menuBtn = document.getElementById('menuBtn');
+      const backupModal = document.getElementById('backupModal');
+      const closeBackupModal = document.getElementById('closeBackupModal');
+      const addTemplatesBtn = document.getElementById('addTemplatesBtn');
+      const exportBtn = document.getElementById('exportBtn');
+      const importInput = document.getElementById('importInput');
+      const deleteModal = document.getElementById('deleteModal');
+      const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
+      const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+      const toastEl = document.getElementById('toast');
+
+      // --- Utility Helpers ---
+      function uid(prefix) {
+        return (prefix || 'id') + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function isTouchDevice() {
+        return window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toastEl.classList.add('hidden'), 2400);
+      }
+
+      function formatTimeAgo(ts) {
+        const diff = Math.floor((Date.now() - ts) / 1000);
+        if (diff < 60) return 'Just now';
+        if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+        if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+        const d = Math.floor(diff / 86400);
+        return d === 1 ? 'Yesterday' : d + 'd ago';
+      }
+
+      function noteHasTodos(note) {
+        return !!(note.bodyHtml && note.bodyHtml.includes('todo-item'));
+      }
+
+      function getActiveNote() {
+        return notes.find(n => n.id === activeNoteId) || null;
+      }
+
+      function saveToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+        } catch (err) {
+          console.error('localStorage save error:', err);
+          showToast('Storage full. Download a backup or delete old notes.');
+        }
+      }
+
+      // --- Default Welcome Guide + 2 Sample Templates (3 Total, Clean & Uncluttered) ---
+      function createStarterTemplates() {
+        const now = Date.now();
+        return [
+          {
+            id: uid('note'),
+            title: '👋 Welcome & Quick Guide',
+            folderTag: 'Welcome',
+            isTemplate: true,
+            color: '#F8F0D1', // Cream
+            important: true,
+            fontSize: 'medium',
+            updatedAt: now - 120000,
+            bodyHtml:
+              '<div><b>Welcome to My Notes!</b> Your free, private notepad — everything saves automatically in Chrome with no login.</div>' +
+              '<div><br></div>' +
+              '<ul>' +
+              '<li><b>Color &amp; Highlight:</b> Tap <b>Hide Keyboard</b> at the top, select words, and pick a <span style="color:#1D4ED8;font-weight:700;">Color</span> or <span class="note-highlight" style="background-color:#FFE14D;">Highlight</span>.</li>' +
+              '<li><b>Draw Shapes:</b> Switch to <b>🎨 Draw</b> at the top for pens, boxes, circles, and arrows.</li>' +
+              '<li><b>Sketch Box:</b> Tap <b>+ Add Sketch Box</b> below any note to draw separately from your text.</li>' +
+              '</ul>',
+            shapes: [],
+            hasSketchBox: false,
+            sketchShapes: []
+          },
+          {
+            id: uid('note'),
+            title: '✅ Plan for The Day',
+            folderTag: 'Sample 1',
+            isTemplate: true,
+            color: '#F58253', // Coral
+            important: true,
+            fontSize: 'medium',
+            updatedAt: now - 600000,
+            bodyHtml:
+              '<div><b>Tap circles to check off tasks:</b></div>' +
+              '<div class="todo-item" data-checked="true"><span class="todo-check" contenteditable="false" data-checked="true"></span><span class="todo-text">Morning walk &amp; water</span></div>' +
+              '<div class="todo-item" data-checked="false"><span class="todo-check" contenteditable="false" data-checked="false"></span><span class="todo-text">Finish main work task</span></div>' +
+              '<div class="todo-item" data-checked="false"><span class="todo-check" contenteditable="false" data-checked="false"></span><span class="todo-text">Call family in the evening</span></div>',
+            shapes: [],
+            hasSketchBox: false,
+            sketchShapes: []
+          },
+          {
+            id: uid('note'),
+            title: '🎨 Ideas & Sketch Pad',
+            folderTag: 'Sample 2',
+            isTemplate: true,
+            color: '#FCD849', // Sunny Yellow
+            important: false,
+            fontSize: 'medium',
+            updatedAt: now - 1800000,
+            bodyHtml:
+              '<div><b>Write &amp; highlight key ideas</b>, then use the Sketch Box below to draw diagrams without overlapping your text:</div>' +
+              '<ul>' +
+              '<li><span class="note-highlight" style="background-color:#FFFFFF;">Big Idea:</span> Keep notes short, colorful, and easy to find.</li>' +
+              '<li>Switch to <b>🎨 Draw</b> at the top to edit or add shapes below.</li>' +
+              '</ul>',
+            shapes: [],
+            hasSketchBox: true,
+            sketchShapes: [
+              { id: uid('sh'), type: 'box', color: '#111111', strokeWidth: 3, x1: 24, y1: 36, x2: 145, y2: 112 },
+              { id: uid('sh'), type: 'arrow', color: '#2563EB', strokeWidth: 3, x1: 155, y1: 74, x2: 225, y2: 74 },
+              { id: uid('sh'), type: 'circle', color: '#DC2626', strokeWidth: 3, x1: 235, y1: 36, x2: 335, y2: 112 }
+            ]
+          }
+        ];
+      }
+
+      function loadFromStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              // Automatically trim any old 6-template starter set down to the clean 3 templates
+              if (!localStorage.getItem(TEMPLATE_TRIM_KEY)) {
+                const userNotes = parsed.filter(n => !n.isTemplate);
+                notes = [...userNotes, ...createStarterTemplates()];
+                localStorage.setItem(TEMPLATE_TRIM_KEY, '1');
+                saveToStorage();
+                return;
+              }
+              notes = parsed;
+              return;
+            }
+          }
+        } catch (err) {
+          console.error('localStorage load error:', err);
+        }
+        notes = createStarterTemplates();
+        localStorage.setItem(TEMPLATE_SEED_KEY, '1');
+        localStorage.setItem(TEMPLATE_TRIM_KEY, '1');
+        saveToStorage();
+      }
+
+      // =====================================================================
+      // HOME SCREEN RENDERING
+      // =====================================================================
+      function renderHome() {
+        const allCount = notes.length;
+        const impCount = notes.filter(n => n.important).length;
+        const todoCount = notes.filter(noteHasTodos).length;
+        const tplCount = notes.filter(n => n.isTemplate || n.folderTag).length;
+
+        countAll.textContent = allCount;
+        countImportant.textContent = impCount;
+        countTodo.textContent = todoCount;
+        countTemplates.textContent = tplCount;
+
+        // Style active filter pill
+        filterPills.forEach(pill => {
+          const isActive = pill.dataset.filter === currentFilter;
+          if (isActive) {
+            pill.className = 'filter-pill flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold border border-white bg-white/20 backdrop-blur-md text-white transition whitespace-nowrap';
+          } else {
+            pill.className = 'filter-pill flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold border border-white/15 bg-black/30 backdrop-blur-md text-white/75 hover:text-white transition whitespace-nowrap';
+          }
+        });
+
+        // Filter & Search
+        let filtered = [...notes].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        if (currentFilter === 'important') {
+          filtered = filtered.filter(n => n.important);
+        } else if (currentFilter === 'todo') {
+          filtered = filtered.filter(noteHasTodos);
+        } else if (currentFilter === 'folders') {
+          filtered = filtered.filter(n => n.isTemplate || n.folderTag);
+        }
+
+        const q = searchQuery.trim().toLowerCase();
+        if (q) {
+          filtered = filtered.filter(n => {
+            const plain = stripHtml(n.bodyHtml || '').toLowerCase();
+            const title = (n.title || '').toLowerCase();
+            const tag = (n.folderTag || '').toLowerCase();
+            return title.includes(q) || plain.includes(q) || tag.includes(q);
+          });
+        }
+
+        notesGrid.innerHTML = '';
+
+        if (filtered.length === 0) {
+          emptyState.classList.remove('hidden');
+          emptyState.classList.add('flex');
+          return;
+        }
+
+        emptyState.classList.add('hidden');
+        emptyState.classList.remove('flex');
+
+        filtered.forEach(note => {
+          const card = document.createElement('article');
+          card.className = 'note-card relative rounded-[28px] p-4 sm:p-5 text-[#111111] flex flex-col justify-between min-h-[190px] cursor-pointer shadow-lg select-none';
+          card.style.backgroundColor = note.color || '#F8F0D1';
+
+          // Top row: Folder badge (if any) + Heart button
+          const topRow = document.createElement('div');
+          topRow.className = 'flex items-start justify-between gap-2 mb-2';
+
+          const leftTop = document.createElement('div');
+          leftTop.className = 'min-w-0 flex-1';
+
+          if (note.folderTag) {
+            const badge = document.createElement('span');
+            badge.className = 'inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/10 text-[#111111]/75 mb-1.5';
+            badge.textContent = note.folderTag;
+            leftTop.appendChild(badge);
+          }
+
+          const titleEl = document.createElement('h2');
+          titleEl.className = 'text-base sm:text-lg font-extrabold leading-snug line-clamp-2 text-[#111111]';
+          titleEl.textContent = note.title || 'Untitled Note';
+          leftTop.appendChild(titleEl);
+
+          const heartBtn = document.createElement('button');
+          heartBtn.type = 'button';
+          heartBtn.setAttribute('aria-label', 'Toggle important');
+          heartBtn.className = 'w-9 h-9 shrink-0 rounded-full bg-black/8 hover:bg-black/15 flex items-center justify-center transition active:scale-90';
+          heartBtn.innerHTML = note.important
+            ? '<svg class="w-4 h-4 text-[#111111]" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>'
+            : '<svg class="w-4 h-4 text-[#111111]/70" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 016.364 0L12 7.636l1.318-1.318a4.5 4.5 0 116.364 6.364L12 20.364l-7.682-7.682a4.5 4.5 0 010-6.364z"/></svg>';
+
+          heartBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            note.important = !note.important;
+            saveToStorage();
+            renderHome();
+          });
+
+          topRow.appendChild(leftTop);
+          topRow.appendChild(heartBtn);
+          card.appendChild(topRow);
+
+          // Body preview (Interactive checklists OR plain snippet)
+          const previewWrap = document.createElement('div');
+          previewWrap.className = 'flex-1 mb-3';
+
+          const temp = document.createElement('div');
+          temp.innerHTML = note.bodyHtml || '';
+          const todoItems = temp.querySelectorAll('.todo-item');
+
+          if (todoItems.length > 0) {
+            const listEl = document.createElement('div');
+            listEl.className = 'space-y-1.5';
+            Array.from(todoItems).slice(0, 3).forEach((item, idx) => {
+              const checked = item.getAttribute('data-checked') === 'true';
+              const text = (item.querySelector('.todo-text')?.textContent || '').trim() || 'To-do item';
+              const row = document.createElement('div');
+              row.className = 'flex items-center gap-2 text-xs sm:text-sm font-semibold';
+
+              const dot = document.createElement('button');
+              dot.type = 'button';
+              dot.className = 'w-5 h-5 shrink-0 rounded-full border-[1.8px] flex items-center justify-center transition ' +
+                (checked ? 'bg-[#111111] border-[#111111] text-white' : 'border-[#111111]/55 bg-transparent');
+              dot.innerHTML = checked ? '<span class="text-[10px] font-bold leading-none">✓</span>' : '';
+              dot.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleCardTodo(note.id, idx);
+              });
+
+              const label = document.createElement('span');
+              label.className = 'truncate ' + (checked ? 'line-through opacity-50' : 'text-[#111111]/85');
+              label.textContent = text;
+
+              row.appendChild(dot);
+              row.appendChild(label);
+              listEl.appendChild(row);
+            });
+            previewWrap.appendChild(listEl);
+          } else {
+            const snippet = document.createElement('p');
+            snippet.className = 'text-xs sm:text-sm font-medium text-[#111111]/75 line-clamp-4 leading-relaxed';
+            snippet.textContent = stripHtml(note.bodyHtml || '') || 'Tap to start writing...';
+            previewWrap.appendChild(snippet);
+          }
+          card.appendChild(previewWrap);
+
+          // Bottom Footer: Timestamp + Shapes badge
+          const footer = document.createElement('div');
+          footer.className = 'flex items-center justify-between gap-2 pt-2 border-t border-black/10 text-[11px] font-bold text-[#111111]/55';
+
+          const timeEl = document.createElement('span');
+          timeEl.textContent = formatTimeAgo(note.updatedAt || Date.now());
+          footer.appendChild(timeEl);
+
+          const totalShapes = (note.shapes?.length || 0) + (note.sketchShapes?.length || 0);
+          if (totalShapes > 0 || note.hasSketchBox) {
+            const drawBadge = document.createElement('span');
+            drawBadge.className = 'px-2 py-0.5 rounded-full bg-black/10 text-[#111111]/75';
+            drawBadge.textContent = totalShapes > 0 ? `🎨 ${totalShapes}` : '🎨 Sketch';
+            footer.appendChild(drawBadge);
+          }
+
+          card.appendChild(footer);
+
+          card.addEventListener('click', () => openEditor(note.id));
+          notesGrid.appendChild(card);
+        });
+      }
+
+      function stripHtml(html) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = html;
+        return (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+      }
+
+      function toggleCardTodo(noteId, todoIdx) {
+        const note = notes.find(n => n.id === noteId);
+        if (!note) return;
+        const tmp = document.createElement('div');
+        tmp.innerHTML = note.bodyHtml || '';
+        const items = tmp.querySelectorAll('.todo-item');
+        if (items[todoIdx]) {
+          const wasChecked = items[todoIdx].getAttribute('data-checked') === 'true';
+          const next = wasChecked ? 'false' : 'true';
+          items[todoIdx].setAttribute('data-checked', next);
+          const chk = items[todoIdx].querySelector('.todo-check');
+          if (chk) chk.setAttribute('data-checked', next);
+          note.bodyHtml = tmp.innerHTML;
+          note.updatedAt = Date.now();
+          saveToStorage();
+          renderHome();
+        }
+      }
+
+      // =====================================================================
+      // EDITOR OPEN / CLOSE / SAVE / HISTORY
+      // =====================================================================
+      function openEditor(noteId) {
+        const note = notes.find(n => n.id === noteId);
+        if (!note) return;
+
+        activeNoteId = note.id;
+        selectedShape = null;
+        savedRange = null;
+        keyboardHiddenMode = false;
+
+        // Apply note card color
+        const bg = note.color || '#F8F0D1';
+        editorView.style.backgroundColor = bg;
+        document.body.style.backgroundColor = bg;
+        toolCardColorSwatch.style.backgroundColor = bg;
+
+        // Populate fields
+        noteTitle.value = note.title || '';
+        noteBody.innerHTML = note.bodyHtml || '';
+        applyFontSizeClass(note.fontSize || 'medium');
+        updateHeartIcon(note.important);
+
+        // Sketch Box visibility
+        updateSketchBoxVisibility(!!note.hasSketchBox);
+
+        // Reset to Write Mode
+        setEditorMode('write');
+        setKeyboardHiddenMode(false);
+        closeAllPopovers();
+
+        // Reset Undo/Redo history for this note
+        historyStack = [];
+        historyIndex = -1;
+        pushHistorySnapshot();
+
+        // Switch view
+        homeView.classList.add('hidden');
+        editorView.classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'instant' });
+
+        // Render SVG shapes
+        renderShapesForTarget('page');
+        renderShapesForTarget('sketch');
+        saveStatus.textContent = 'Saved';
+      }
+
+      function closeEditor() {
+        flushSave();
+        closeAllPopovers();
+        activeNoteId = null;
+        selectedShape = null;
+        savedRange = null;
+        document.body.style.backgroundColor = '#000000';
+        editorView.classList.add('hidden');
+        homeView.classList.remove('hidden');
+        renderHome();
+      }
+
+      function scheduleSave() {
+        saveStatus.textContent = 'Saving...';
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(flushSave, 350);
+      }
+
+      function flushSave() {
+        clearTimeout(saveTimer);
+        const note = getActiveNote();
+        if (!note) return;
+        note.title = noteTitle.value.trim();
+        note.bodyHtml = noteBody.innerHTML;
+        note.updatedAt = Date.now();
+        saveToStorage();
+        saveStatus.textContent = 'Saved';
+      }
+
+      function pushHistorySnapshot() {
+        const note = getActiveNote();
+        if (!note) return;
+        const snap = JSON.stringify({
+          title: noteTitle.value,
+          bodyHtml: noteBody.innerHTML,
+          shapes: note.shapes || [],
+          sketchShapes: note.sketchShapes || []
+        });
+        if (historyIndex >= 0 && historyStack[historyIndex] === snap) return;
+        historyStack = historyStack.slice(0, historyIndex + 1);
+        historyStack.push(snap);
+        if (historyStack.length > 40) historyStack.shift();
+        historyIndex = historyStack.length - 1;
+      }
+
+      function restoreHistorySnapshot(index) {
+        const note = getActiveNote();
+        if (!note || index < 0 || index >= historyStack.length) return;
+        historyIndex = index;
+        const data = JSON.parse(historyStack[index]);
+        noteTitle.value = data.title;
+        noteBody.innerHTML = data.bodyHtml;
+        note.shapes = data.shapes || [];
+        note.sketchShapes = data.sketchShapes || [];
+        selectedShape = null;
+        renderShapesForTarget('page');
+        renderShapesForTarget('sketch');
+        updateSelectedShapeUI();
+        flushSave();
+      }
+
+      function updateHeartIcon(isImportant) {
+        if (isImportant) {
+          editorHeartIcon.setAttribute('fill', 'currentColor');
+        } else {
+          editorHeartIcon.setAttribute('fill', 'none');
+        }
+      }
+
+      function applyFontSizeClass(sizeKey) {
+        FONT_SIZES.forEach(s => noteBody.classList.remove(s.cls));
+        const found = FONT_SIZES.find(s => s.key === sizeKey) || FONT_SIZES[1];
+        noteBody.classList.add(found.cls);
+        toolSizeLabel.textContent = found.label;
+      }
+
+      function updateSketchBoxVisibility(show) {
+        if (show) {
+          addSketchBoxBtn.classList.add('hidden');
+          sketchBoxContainer.classList.remove('hidden');
+        } else {
+          addSketchBoxBtn.classList.remove('hidden');
+          sketchBoxContainer.classList.add('hidden');
+        }
+      }
+
+      // =====================================================================
+      // WRITE / DRAW MODE + MOBILE KEYBOARD-DOWN SELECTION MODE
+      // =====================================================================
+      function setEditorMode(mode) {
+        editorMode = mode;
+        closeAllPopovers();
+        selectedShape = null;
+        updateSelectedShapeUI();
+
+        if (mode === 'write') {
+          writeModeBtn.className = 'min-h-[44px] px-4 sm:px-5 py-2 rounded-full text-sm font-extrabold flex items-center gap-1.5 transition active:scale-95 bg-[#111111] text-white shadow-sm';
+          writeModeBtn.setAttribute('aria-selected', 'true');
+          drawModeBtn.className = 'min-h-[44px] px-4 sm:px-5 py-2 rounded-full text-sm font-extrabold flex items-center gap-1.5 transition active:scale-95 text-[#111111]/70 hover:text-[#111111]';
+          drawModeBtn.setAttribute('aria-selected', 'false');
+
+          toggleKeyboardBtn.classList.remove('hidden');
+          writeToolsGroup.classList.remove('hidden');
+          drawToolsGroup.classList.add('hidden');
+
+          shapesSvg.classList.add('mode-write');
+          shapesSvg.classList.remove('mode-shapes', 'tool-select');
+          sketchBoxSvg.classList.add('mode-write');
+          sketchBoxSvg.classList.remove('mode-shapes', 'tool-select');
+          notePageCanvas.classList.remove('shapes-active');
+          sketchBoxCanvas.classList.remove('shapes-active');
+
+          sketchBoxDrawPrompt.textContent = 'Switch to Draw mode to sketch';
+          updateModeHint();
+        } else {
+          drawModeBtn.className = 'min-h-[44px] px-4 sm:px-5 py-2 rounded-full text-sm font-extrabold flex items-center gap-1.5 transition active:scale-95 bg-[#111111] text-white shadow-sm';
+          drawModeBtn.setAttribute('aria-selected', 'true');
+          writeModeBtn.className = 'min-h-[44px] px-4 sm:px-5 py-2 rounded-full text-sm font-extrabold flex items-center gap-1.5 transition active:scale-95 text-[#111111]/70 hover:text-[#111111]';
+          writeModeBtn.setAttribute('aria-selected', 'false');
+
+          // Hide keyboard immediately when entering Draw mode
+          blurKeyboard();
+          toggleKeyboardBtn.classList.add('hidden');
+          writeToolsGroup.classList.add('hidden');
+          drawToolsGroup.classList.remove('hidden');
+
+          shapesSvg.classList.remove('mode-write');
+          shapesSvg.classList.add('mode-shapes');
+          sketchBoxSvg.classList.remove('mode-write');
+          sketchBoxSvg.classList.add('mode-shapes');
+          notePageCanvas.classList.add('shapes-active');
+          sketchBoxCanvas.classList.add('shapes-active');
+
+          updateShapeToolCursor();
+          sketchBoxDrawPrompt.textContent = 'Draw freely inside this box';
+          modeHintText.textContent = 'Draw mode active — draw on page or Sketch Box';
+        }
+
+        renderShapesForTarget('page');
+        renderShapesForTarget('sketch');
+      }
+
+      function blurKeyboard() {
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+          document.activeElement.blur();
+        }
+        noteBody.blur();
+        noteTitle.blur();
+      }
+
+      /**
+       * Mobile Keyboard-Down Selection Mode:
+       * Setting contentEditable="false" keeps text 100% selectable on iOS & Android
+       * WITHOUT ever popping the virtual keyboard back up!
+       */
+      function setKeyboardHiddenMode(hidden) {
+        keyboardHiddenMode = hidden;
+        if (hidden) {
+          blurKeyboard();
+          noteBody.setAttribute('contenteditable', 'false');
+          noteBody.setAttribute('inputmode', 'none');
+          noteBody.classList.add('keys-hidden-mode');
+          toggleKeyboardBtn.className = 'min-h-[44px] px-3.5 py-2 rounded-full text-xs sm:text-sm font-extrabold bg-[#111111] text-[#FFE14D] flex items-center gap-1.5 transition active:scale-95 shadow-sm';
+          toggleKeyboardIcon.textContent = '⌨️';
+          toggleKeyboardLabel.textContent = 'Tap to Type';
+        } else {
+          noteBody.setAttribute('contenteditable', 'true');
+          noteBody.removeAttribute('inputmode');
+          noteBody.classList.remove('keys-hidden-mode');
+          toggleKeyboardBtn.className = 'min-h-[44px] px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold bg-black/10 hover:bg-black/15 text-[#111111] flex items-center gap-1.5 transition active:scale-95';
+          toggleKeyboardIcon.textContent = '⌨️';
+          toggleKeyboardLabel.textContent = 'Hide Keyboard';
+        }
+        updateModeHint();
+      }
+
+      function updateModeHint() {
+        if (editorMode !== 'write') return;
+        if (keyboardHiddenMode) {
+          modeHintText.textContent = 'Keyboard hidden — select words & tap Color or Highlight';
+        } else {
+          modeHintText.textContent = 'Typing & scrolling — drawing locked';
+        }
+      }
+
+      // =====================================================================
+      // SELECTION SAVING & KEYBOARD-FREE DOM RANGE FORMATTING
+      // (Works on Mobile & Desktop WITHOUT Calling noteBody.focus()!)
+      // =====================================================================
+      function saveCurrentSelection() {
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0) return;
+        const range = sel.getRangeAt(0);
+        if (noteBody.contains(range.commonAncestorContainer)) {
+          savedRange = range.cloneRange();
+        }
+      }
+
+      document.addEventListener('selectionchange', () => {
+        if (!editorView.classList.contains('hidden') && editorMode === 'write') {
+          saveCurrentSelection();
+        }
+      });
+
+      /**
+       * Collects all Text nodes inside noteBody that intersect the given Range,
+       * splits edge text nodes cleanly, and wraps each piece with the desired style.
+       * Never focuses noteBody, so the mobile keyboard NEVER pops up!
+       */
+      function applyStyleToSavedRange(styleType, value) {
+        // Also check live selection first
+        saveCurrentSelection();
+
+        if (!savedRange || savedRange.collapsed) {
+          showToast('Select some words first, then tap a color or style');
+          return false;
+        }
+
+        // Make sure savedRange is still inside noteBody
+        if (!noteBody.contains(savedRange.commonAncestorContainer)) {
+          showToast('Select words inside your note first');
+          return false;
+        }
+
+        const range = savedRange.cloneRange();
+        const textNodes = [];
+
+        if (range.commonAncestorContainer.nodeType === Node.TEXT_NODE) {
+          textNodes.push(range.commonAncestorContainer);
+        } else {
+          const walker = document.createTreeWalker(
+            range.commonAncestorContainer,
+            NodeFilter.SHOW_TEXT,
+            {
+              acceptNode: function (node) {
+                if (!node.nodeValue || node.nodeValue.length === 0) return NodeFilter.FILTER_REJECT;
+                // Skip non-editable checkboxes
+                if (node.parentElement && node.parentElement.closest('.todo-check')) {
+                  return NodeFilter.FILTER_REJECT;
+                }
+                if (range.intersectsNode(node)) return NodeFilter.FILTER_ACCEPT;
+                return NodeFilter.FILTER_REJECT;
+              }
+            }
+          );
+          let current;
+          while ((current = walker.nextNode())) {
+            textNodes.push(current);
+          }
+        }
+
+        if (textNodes.length === 0) {
+          showToast('Select some words first');
+          return false;
+        }
+
+        // Determine bold toggle state from first selected text node
+        let targetBold = '700';
+        if (styleType === 'bold') {
+          const firstParent = textNodes[0].parentElement;
+          if (firstParent) {
+            const fw = window.getComputedStyle(firstParent).fontWeight;
+            const numericFw = parseInt(fw, 10);
+            if (fw === 'bold' || (!isNaN(numericFw) && numericFw >= 600)) {
+              targetBold = '400';
+            }
+          }
+        }
+
+        const styledSpans = [];
+
+        textNodes.forEach(node => {
+          let targetNode = node;
+          let start = 0;
+          let end = targetNode.nodeValue.length;
+
+          if (targetNode === range.startContainer) {
+            start = range.startOffset;
+          }
+          if (targetNode === range.endContainer) {
+            end = range.endOffset;
+          }
+
+          if (start >= end) return;
+
+          // Split right boundary first, then left boundary
+          if (end < targetNode.nodeValue.length) {
+            targetNode.splitText(end);
+          }
+          if (start > 0) {
+            targetNode = targetNode.splitText(start);
+          }
+
+          // Reuse parent <span> if it exclusively wraps this text node
+          let span;
+          if (
+            targetNode.parentNode &&
+            targetNode.parentNode.nodeName === 'SPAN' &&
+            targetNode.parentNode.childNodes.length === 1 &&
+            !targetNode.parentNode.classList.contains('todo-text') &&
+            !targetNode.parentNode.classList.contains('todo-check')
+          ) {
+            span = targetNode.parentNode;
+          } else {
+            span = document.createElement('span');
+            targetNode.parentNode.insertBefore(span, targetNode);
+            span.appendChild(targetNode);
+          }
+
+          if (styleType === 'color') {
+            span.style.color = value;
+          } else if (styleType === 'highlight') {
+            if (value === 'transparent') {
+              span.style.backgroundColor = '';
+              span.classList.remove('note-highlight');
+              // Also clear any ancestor highlight spans if directly inside
+              let anc = span.parentElement;
+              while (anc && anc !== noteBody) {
+                if (anc.classList.contains('note-highlight') || anc.tagName === 'MARK') {
+                  anc.style.backgroundColor = 'transparent';
+                }
+                anc = anc.parentElement;
+              }
+            } else {
+              span.style.backgroundColor = value;
+              span.classList.add('note-highlight');
+            }
+          } else if (styleType === 'bold') {
+            span.style.fontWeight = targetBold;
+          }
+
+          styledSpans.push(span);
+        });
+
+        // Re-select the newly styled spans in savedRange so user can try another color immediately
+        if (styledSpans.length > 0) {
+          const newRange = document.createRange();
+          newRange.setStartBefore(styledSpans[0]);
+          newRange.setEndAfter(styledSpans[styledSpans.length - 1]);
+          savedRange = newRange.cloneRange();
+
+          // Update visible selection WITHOUT focusing noteBody
+          const sel = window.getSelection();
+          if (sel) {
+            sel.removeAllRanges();
+            sel.addRange(newRange);
+          }
+        }
+
+        pushHistorySnapshot();
+        scheduleSave();
+        return true;
+      }
+
+      // =====================================================================
+      // POPOVER BUILDERS (Prevent Focus Theft / Keyboard Popup!)
+      // =====================================================================
+      function closeAllPopovers() {
+        textColorPopover.classList.add('hidden');
+        highlightColorPopover.classList.add('hidden');
+        cardColorPopover.classList.add('hidden');
+        shapeColorPopover.classList.add('hidden');
+      }
+
+      function togglePopover(popoverEl, autoHideMobileKeyboard) {
+        const wasHidden = popoverEl.classList.contains('hidden');
+        closeAllPopovers();
+        if (wasHidden) {
+          // On mobile, automatically put keyboard down when opening color/highlight palettes
+          if (autoHideMobileKeyboard && isTouchDevice() && !keyboardHiddenMode) {
+            setKeyboardHiddenMode(true);
+          }
+          popoverEl.classList.remove('hidden');
+        }
+      }
+
+      // Prevent toolbar buttons from stealing focus / triggering keyboard on mobile
+      bottomToolbarWrap.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+      });
+
+      [textColorPopover, highlightColorPopover, cardColorPopover, shapeColorPopover].forEach(pop => {
+        pop.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+        });
+      });
+
+      document.querySelectorAll('[data-close-popover]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeAllPopovers();
+        });
+      });
+
+      function buildColorPalettes() {
+        // 1. Text Color Dots
+        textColorDots.innerHTML = '';
+        TEXT_COLORS.forEach(c => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.title = c.name;
+          btn.className = 'w-9 h-9 rounded-full border-2 border-white/30 hover:scale-110 transition active:scale-90';
+          btn.style.backgroundColor = c.hex;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            activeTextColorBar.style.backgroundColor = c.hex;
+            applyStyleToSavedRange('color', c.hex);
+          });
+          textColorDots.appendChild(btn);
+        });
+
+        // 2. Highlight Color Dots
+        highlightColorDots.innerHTML = '';
+        HIGHLIGHT_COLORS.forEach(c => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.title = c.name;
+          btn.className = 'w-9 h-9 rounded-full border-2 border-white/30 hover:scale-110 transition active:scale-90 flex items-center justify-center text-xs font-extrabold';
+          if (c.hex === 'transparent') {
+            btn.style.backgroundColor = '#262626';
+            btn.textContent = '✕';
+            btn.style.color = '#FFFFFF';
+          } else {
+            btn.style.backgroundColor = c.hex;
+          }
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (c.hex !== 'transparent') {
+              activeHighlightBadge.style.backgroundColor = c.hex;
+            }
+            applyStyleToSavedRange('highlight', c.hex);
+          });
+          highlightColorDots.appendChild(btn);
+        });
+
+        // 3. Card Background Color Dots
+        cardColorDots.innerHTML = '';
+        CARD_COLORS.forEach(c => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.title = c.name;
+          btn.className = 'w-9 h-9 rounded-full border-2 border-white/30 hover:scale-110 transition active:scale-90';
+          btn.style.backgroundColor = c.hex;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const note = getActiveNote();
+            if (!note) return;
+            note.color = c.hex;
+            editorView.style.backgroundColor = c.hex;
+            document.body.style.backgroundColor = c.hex;
+            toolCardColorSwatch.style.backgroundColor = c.hex;
+            saveToStorage();
+            closeAllPopovers();
+          });
+          cardColorDots.appendChild(btn);
+        });
+
+        // 4. Shape Ink Color Dots
+        shapeColorDots.innerHTML = '';
+        SHAPE_COLORS.forEach(c => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.title = c.name;
+          btn.className = 'w-9 h-9 rounded-full border-2 border-white/30 hover:scale-110 transition active:scale-90';
+          btn.style.backgroundColor = c.hex;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            activeShapeColor = c.hex;
+            activeShapeColorSwatch.style.backgroundColor = c.hex;
+            // If a shape is currently selected, recolor it immediately
+            if (selectedShape) {
+              const arr = getShapesArray(selectedShape.target);
+              const sh = arr.find(s => s.id === selectedShape.id);
+              if (sh) {
+                sh.color = c.hex;
+                renderShapesForTarget(selectedShape.target);
+                pushHistorySnapshot();
+                scheduleSave();
+              }
+            }
+            closeAllPopovers();
+          });
+          shapeColorDots.appendChild(btn);
+        });
+      }
+
+      // =====================================================================
+      // CHECKLIST INSERTION & TOGGLE
+      // =====================================================================
+      function insertChecklistItem() {
+        // Ensure keyboard/typing works when adding a checklist item
+        if (keyboardHiddenMode) {
+          setKeyboardHiddenMode(false);
+        }
+        const item = document.createElement('div');
+        item.className = 'todo-item';
+        item.setAttribute('data-checked', 'false');
+
+        const chk = document.createElement('span');
+        chk.className = 'todo-check';
+        chk.setAttribute('contenteditable', 'false');
+        chk.setAttribute('data-checked', 'false');
+
+        const txt = document.createElement('span');
+        txt.className = 'todo-text';
+        txt.textContent = 'New task';
+
+        item.appendChild(chk);
+        item.appendChild(txt);
+        noteBody.appendChild(item);
+
+        // Place cursor at end of new task
+        const range = document.createRange();
+        range.selectNodeContents(txt);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        noteBody.focus();
+
+        pushHistorySnapshot();
+        scheduleSave();
+      }
+
+      noteBody.addEventListener('click', (e) => {
+        const chk = e.target.closest('.todo-check');
+        if (chk) {
+          e.preventDefault();
+          e.stopPropagation();
+          const item = chk.closest('.todo-item');
+          const wasChecked = chk.getAttribute('data-checked') === 'true';
+          const next = wasChecked ? 'false' : 'true';
+          chk.setAttribute('data-checked', next);
+          if (item) item.setAttribute('data-checked', next);
+          pushHistorySnapshot();
+          scheduleSave();
+        }
+      });
+
+      // =====================================================================
+      // VECTOR SVG SHAPES ENGINE (Supports Both Page Overlay & Sketch Box)
+      // =====================================================================
+      function getSvgForTarget(target) {
+        return target === 'sketch' ? sketchBoxSvg : shapesSvg;
+      }
+
+      function getShapesArray(target) {
+        const note = getActiveNote();
+        if (!note) return [];
+        if (target === 'sketch') {
+          if (!Array.isArray(note.sketchShapes)) note.sketchShapes = [];
+          return note.sketchShapes;
+        }
+        if (!Array.isArray(note.shapes)) note.shapes = [];
+        return note.shapes;
+      }
+
+      function updateShapeToolCursor() {
+        if (activeShapeTool === 'select') {
+          shapesSvg.classList.add('tool-select');
+          sketchBoxSvg.classList.add('tool-select');
+        } else {
+          shapesSvg.classList.remove('tool-select');
+          sketchBoxSvg.classList.remove('tool-select');
+        }
+      }
+
+      function updateSelectedShapeUI() {
+        if (selectedShape) {
+          deleteSelectedShapeBtn.classList.remove('hidden');
+        } else {
+          deleteSelectedShapeBtn.classList.add('hidden');
+        }
+      }
+
+      function createSvgElement(tag, attrs) {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        Object.keys(attrs).forEach(k => el.setAttribute(k, attrs[k]));
+        return el;
+      }
+
+      function buildShapeNode(shape, isSelected) {
+        const g = createSvgElement('g', {
+          'data-shape-id': shape.id,
+          class: 'shape-el' + (isSelected ? ' shape-selected' : '')
+        });
+        const stroke = shape.color || '#111111';
+        const sw = shape.strokeWidth || 3;
+
+        if (shape.type === 'pen' && Array.isArray(shape.points) && shape.points.length > 0) {
+          const d = shape.points.map((p, i) => (i === 0 ? `M ${p.x} ${p.y}` : `L ${p.x} ${p.y}`)).join(' ');
+          g.appendChild(createSvgElement('path', {
+            d,
+            fill: 'none',
+            stroke,
+            'stroke-width': sw,
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round'
+          }));
+        } else if (shape.type === 'box') {
+          const x = Math.min(shape.x1, shape.x2);
+          const y = Math.min(shape.y1, shape.y2);
+          const w = Math.max(4, Math.abs(shape.x2 - shape.x1));
+          const h = Math.max(4, Math.abs(shape.y2 - shape.y1));
+          g.appendChild(createSvgElement('rect', {
+            x, y, width: w, height: h, rx: 10, ry: 10,
+            fill: 'rgba(255,255,255,0.01)',
+            stroke,
+            'stroke-width': sw
+          }));
+        } else if (shape.type === 'circle') {
+          const cx = (shape.x1 + shape.x2) / 2;
+          const cy = (shape.y1 + shape.y2) / 2;
+          const rx = Math.max(4, Math.abs(shape.x2 - shape.x1) / 2);
+          const ry = Math.max(4, Math.abs(shape.y2 - shape.y1) / 2);
+          g.appendChild(createSvgElement('ellipse', {
+            cx, cy, rx, ry,
+            fill: 'rgba(255,255,255,0.01)',
+            stroke,
+            'stroke-width': sw
+          }));
+        } else if (shape.type === 'arrow') {
+          const { x1, y1, x2, y2 } = shape;
+          const angle = Math.atan2(y2 - y1, x2 - x1);
+          const headLen = 14;
+          const ax1 = x2 - headLen * Math.cos(angle - Math.PI / 6);
+          const ay1 = y2 - headLen * Math.sin(angle - Math.PI / 6);
+          const ax2 = x2 - headLen * Math.cos(angle + Math.PI / 6);
+          const ay2 = y2 - headLen * Math.sin(angle + Math.PI / 6);
+
+          g.appendChild(createSvgElement('line', {
+            x1, y1, x2, y2,
+            stroke, 'stroke-width': sw, 'stroke-linecap': 'round'
+          }));
+          g.appendChild(createSvgElement('polyline', {
+            points: `${ax1},${ay1} ${x2},${y2} ${ax2},${ay2}`,
+            fill: 'none', stroke, 'stroke-width': sw,
+            'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+          }));
+        }
+
+        if (isSelected) {
+          g.style.cursor = 'move';
+        }
+        return g;
+      }
+
+      function renderShapesForTarget(target) {
+        const svg = getSvgForTarget(target);
+        const list = getShapesArray(target);
+        svg.innerHTML = '';
+
+        list.forEach(sh => {
+          const isSel = selectedShape && selectedShape.target === target && selectedShape.id === sh.id;
+          svg.appendChild(buildShapeNode(sh, isSel));
+        });
+
+        if (draftShape && activeDrawTarget === target) {
+          svg.appendChild(buildShapeNode(draftShape, false));
+        }
+      }
+
+      function getSvgPoint(svg, e) {
+        const rect = svg.getBoundingClientRect();
+        return {
+          x: Math.round(e.clientX - rect.left),
+          y: Math.round(e.clientY - rect.top)
+        };
+      }
+
+      function setupSvgPointerEvents(svg, target) {
+        svg.addEventListener('pointerdown', (e) => {
+          if (editorMode !== 'shapes') return;
+          e.preventDefault();
+          closeAllPopovers();
+
+          activeDrawTarget = target;
+          lastDrawnTarget = target;
+          const pt = getSvgPoint(svg, e);
+
+          if (activeShapeTool === 'select') {
+            const shapeGroup = e.target.closest('[data-shape-id]');
+            if (shapeGroup) {
+              const id = shapeGroup.getAttribute('data-shape-id');
+              selectedShape = { target, id };
+              dragOffset = { lastX: pt.x, lastY: pt.y };
+              isPointerDown = true;
+              svg.setPointerCapture(e.pointerId);
+            } else {
+              selectedShape = null;
+            }
+            updateSelectedShapeUI();
+            renderShapesForTarget('page');
+            renderShapesForTarget('sketch');
+            return;
+          }
+
+          // Start drawing a new shape
+          selectedShape = null;
+          updateSelectedShapeUI();
+          isPointerDown = true;
+          svg.setPointerCapture(e.pointerId);
+
+          if (activeShapeTool === 'pen') {
+            draftShape = {
+              id: uid('sh'),
+              type: 'pen',
+              color: activeShapeColor,
+              strokeWidth: 3,
+              points: [pt]
+            };
+          } else {
+            draftShape = {
+              id: uid('sh'),
+              type: activeShapeTool,
+              color: activeShapeColor,
+              strokeWidth: 3,
+              x1: pt.x, y1: pt.y,
+              x2: pt.x, y2: pt.y
+            };
+          }
+          renderShapesForTarget(target);
+        });
+
+        svg.addEventListener('pointermove', (e) => {
+          if (!isPointerDown || activeDrawTarget !== target) return;
+          e.preventDefault();
+          const pt = getSvgPoint(svg, e);
+
+          if (activeShapeTool === 'select' && selectedShape && dragOffset) {
+            const dx = pt.x - dragOffset.lastX;
+            const dy = pt.y - dragOffset.lastY;
+            dragOffset.lastX = pt.x;
+            dragOffset.lastY = pt.y;
+
+            const arr = getShapesArray(selectedShape.target);
+            const sh = arr.find(s => s.id === selectedShape.id);
+            if (sh) {
+              if (sh.type === 'pen' && Array.isArray(sh.points)) {
+                sh.points = sh.points.map(p => ({ x: p.x + dx, y: p.y + dy }));
+              } else {
+                sh.x1 += dx; sh.y1 += dy;
+                sh.x2 += dx; sh.y2 += dy;
+              }
+              renderShapesForTarget(target);
+            }
+            return;
+          }
+
+          if (draftShape) {
+            if (draftShape.type === 'pen') {
+              const last = draftShape.points[draftShape.points.length - 1];
+              if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) > 2) {
+                draftShape.points.push(pt);
+              }
+            } else {
+              draftShape.x2 = pt.x;
+              draftShape.y2 = pt.y;
+            }
+            renderShapesForTarget(target);
+          }
+        });
+
+        const endPointer = (e) => {
+          if (!isPointerDown || activeDrawTarget !== target) return;
+          isPointerDown = false;
+          try { svg.releasePointerCapture(e.pointerId); } catch (_) {}
+
+          if (activeShapeTool === 'select') {
+            dragOffset = null;
+            pushHistorySnapshot();
+            scheduleSave();
+            return;
+          }
+
+          if (draftShape) {
+            const arr = getShapesArray(target);
+            // Ignore accidental tiny taps
+            const valid = draftShape.type === 'pen'
+              ? draftShape.points.length >= 2
+              : Math.hypot(draftShape.x2 - draftShape.x1, draftShape.y2 - draftShape.y1) >= 6;
+            if (valid) {
+              arr.push(draftShape);
+              pushHistorySnapshot();
+              scheduleSave();
+            }
+            draftShape = null;
+            renderShapesForTarget(target);
+          }
+        };
+
+        svg.addEventListener('pointerup', endPointer);
+        svg.addEventListener('pointercancel', endPointer);
+      }
+
+      // =====================================================================
+      // EVENT LISTENERS
+      // =====================================================================
+
+      // Home Search
+      searchToggleBtn.addEventListener('click', () => {
+        searchBarWrap.classList.toggle('hidden');
+        if (!searchBarWrap.classList.contains('hidden')) {
+          searchInput.focus();
+        } else {
+          searchInput.value = '';
+          searchQuery = '';
+          clearSearchBtn.classList.add('hidden');
+          renderHome();
+        }
+      });
+
+      searchInput.addEventListener('input', () => {
+        searchQuery = searchInput.value;
+        clearSearchBtn.classList.toggle('hidden', !searchQuery);
+        renderHome();
+      });
+
+      clearSearchBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        searchQuery = '';
+        clearSearchBtn.classList.add('hidden');
+        renderHome();
+        searchInput.focus();
+      });
+
+      // Home Filter Pills
+      filterPills.forEach(pill => {
+        pill.addEventListener('click', () => {
+          currentFilter = pill.dataset.filter;
+          renderHome();
+        });
+      });
+
+      // Create New Note
+      newNoteBtn.addEventListener('click', () => {
+        const randomColor = CARD_COLORS[notes.length % CARD_COLORS.length].hex;
+        const fresh = {
+          id: uid('note'),
+          title: '',
+          color: randomColor,
+          important: currentFilter === 'important',
+          fontSize: 'medium',
+          updatedAt: Date.now(),
+          bodyHtml: '',
+          shapes: [],
+          hasSketchBox: false,
+          sketchShapes: []
+        };
+        notes.unshift(fresh);
+        saveToStorage();
+        openEditor(fresh.id);
+        setTimeout(() => noteTitle.focus(), 100);
+      });
+
+      // Editor Top Controls
+      backBtn.addEventListener('click', closeEditor);
+
+      editorUndoBtn.addEventListener('click', () => {
+        if (historyIndex > 0) {
+          restoreHistorySnapshot(historyIndex - 1);
+          showToast('Undone');
+        }
+      });
+
+      editorRedoBtn.addEventListener('click', () => {
+        if (historyIndex < historyStack.length - 1) {
+          restoreHistorySnapshot(historyIndex + 1);
+          showToast('Redone');
+        }
+      });
+
+      editorHeartBtn.addEventListener('click', () => {
+        const note = getActiveNote();
+        if (!note) return;
+        note.important = !note.important;
+        updateHeartIcon(note.important);
+        saveToStorage();
+        showToast(note.important ? 'Marked as Important' : 'Removed from Important');
+      });
+
+      deleteNoteBtn.addEventListener('click', () => {
+        deleteModal.classList.remove('hidden');
+      });
+
+      cancelDeleteBtn.addEventListener('click', () => {
+        deleteModal.classList.add('hidden');
+      });
+
+      confirmDeleteBtn.addEventListener('click', () => {
+        notes = notes.filter(n => n.id !== activeNoteId);
+        saveToStorage();
+        deleteModal.classList.add('hidden');
+        activeNoteId = null;
+        document.body.style.backgroundColor = '#000000';
+        editorView.classList.add('hidden');
+        homeView.classList.remove('hidden');
+        renderHome();
+        showToast('Note deleted');
+      });
+
+      // Write / Draw Switch
+      writeModeBtn.addEventListener('click', () => setEditorMode('write'));
+      drawModeBtn.addEventListener('click', () => setEditorMode('shapes'));
+
+      // Mobile Keyboard Lock / Hide Keyboard Toggle
+      toggleKeyboardBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+      toggleKeyboardBtn.addEventListener('click', () => {
+        setKeyboardHiddenMode(!keyboardHiddenMode);
+        if (keyboardHiddenMode) {
+          showToast('Keyboard hidden — select words & highlight freely');
+        } else {
+          noteBody.focus();
+        }
+      });
+
+      // Editor Input Auto-Save & History
+      let typingHistoryTimer = null;
+      noteTitle.addEventListener('input', () => {
+        scheduleSave();
+      });
+
+      noteBody.addEventListener('input', () => {
+        scheduleSave();
+        clearTimeout(typingHistoryTimer);
+        typingHistoryTimer = setTimeout(pushHistorySnapshot, 650);
+      });
+
+      // Sketch Box Controls
+      addSketchBoxBtn.addEventListener('click', () => {
+        const note = getActiveNote();
+        if (!note) return;
+        note.hasSketchBox = true;
+        updateSketchBoxVisibility(true);
+        setEditorMode('shapes');
+        saveToStorage();
+        sketchBoxContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+
+      removeSketchBoxBtn.addEventListener('click', () => {
+        const note = getActiveNote();
+        if (!note) return;
+        note.hasSketchBox = false;
+        note.sketchShapes = [];
+        selectedShape = null;
+        updateSketchBoxVisibility(false);
+        renderShapesForTarget('sketch');
+        pushHistorySnapshot();
+        saveToStorage();
+        showToast('Sketch Box removed');
+      });
+
+      // Bottom Toolbar: Write Tools
+      toolBoldBtn.addEventListener('click', () => {
+        closeAllPopovers();
+        applyStyleToSavedRange('bold', true);
+      });
+
+      toolTextColorBtn.addEventListener('click', () => {
+        togglePopover(textColorPopover, true);
+      });
+
+      toolHighlightBtn.addEventListener('click', () => {
+        togglePopover(highlightColorPopover, true);
+      });
+
+      toolSizeBtn.addEventListener('click', () => {
+        closeAllPopovers();
+        const note = getActiveNote();
+        if (!note) return;
+        const idx = FONT_SIZES.findIndex(s => s.key === (note.fontSize || 'medium'));
+        const next = FONT_SIZES[(idx + 1) % FONT_SIZES.length];
+        note.fontSize = next.key;
+        applyFontSizeClass(next.key);
+        saveToStorage();
+      });
+
+      toolCheckBtn.addEventListener('click', () => {
+        closeAllPopovers();
+        insertChecklistItem();
+      });
+
+      toolCardColorBtn.addEventListener('click', () => {
+        togglePopover(cardColorPopover, false);
+      });
+
+      // Bottom Toolbar: Draw Tools
+      shapeToolBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          closeAllPopovers();
+          activeShapeTool = btn.dataset.shapeTool;
+          if (activeShapeTool !== 'select') {
+            selectedShape = null;
+            updateSelectedShapeUI();
+          }
+          shapeToolBtns.forEach(b => {
+            if (b.dataset.shapeTool === activeShapeTool) {
+              b.className = 'shape-tool-btn min-w-[52px] min-h-[50px] flex flex-col items-center justify-center px-2 py-1 rounded-2xl bg-white text-[#111111] transition active:scale-95';
+            } else {
+              b.className = 'shape-tool-btn min-w-[52px] min-h-[50px] flex flex-col items-center justify-center px-2 py-1 rounded-2xl hover:bg-white/10 text-white/80 transition active:scale-95';
+            }
+          });
+          updateShapeToolCursor();
+          renderShapesForTarget('page');
+          renderShapesForTarget('sketch');
+        });
+      });
+
+      toolShapeColorBtn.addEventListener('click', () => {
+        togglePopover(shapeColorPopover, false);
+      });
+
+      deleteSelectedShapeBtn.addEventListener('click', () => {
+        if (!selectedShape) return;
+        const note = getActiveNote();
+        if (!note) return;
+        if (selectedShape.target === 'sketch') {
+          note.sketchShapes = (note.sketchShapes || []).filter(s => s.id !== selectedShape.id);
+        } else {
+          note.shapes = (note.shapes || []).filter(s => s.id !== selectedShape.id);
+        }
+        const t = selectedShape.target;
+        selectedShape = null;
+        updateSelectedShapeUI();
+        renderShapesForTarget(t);
+        pushHistorySnapshot();
+        scheduleSave();
+      });
+
+      undoShapeBtn.addEventListener('click', () => {
+        const arr = getShapesArray(lastDrawnTarget);
+        if (arr.length > 0) {
+          arr.pop();
+          selectedShape = null;
+          updateSelectedShapeUI();
+          renderShapesForTarget(lastDrawnTarget);
+          pushHistorySnapshot();
+          scheduleSave();
+        } else {
+          // Try the other target
+          const other = lastDrawnTarget === 'sketch' ? 'page' : 'sketch';
+          const otherArr = getShapesArray(other);
+          if (otherArr.length > 0) {
+            otherArr.pop();
+            renderShapesForTarget(other);
+            pushHistorySnapshot();
+            scheduleSave();
+          }
+        }
+      });
+
+      clearShapesBtn.addEventListener('click', () => {
+        const note = getActiveNote();
+        if (!note) return;
+        note.shapes = [];
+        note.sketchShapes = [];
+        selectedShape = null;
+        updateSelectedShapeUI();
+        renderShapesForTarget('page');
+        renderShapesForTarget('sketch');
+        pushHistorySnapshot();
+        scheduleSave();
+        showToast('Drawings cleared');
+      });
+
+      // Templates, Backup & Restore Modal
+      menuBtn.addEventListener('click', () => backupModal.classList.remove('hidden'));
+      closeBackupModal.addEventListener('click', () => backupModal.classList.add('hidden'));
+
+      function loadStarterTemplatesIntoNotes() {
+        const starters = createStarterTemplates();
+        notes = [...starters, ...notes];
+        saveToStorage();
+        currentFilter = 'all';
+        renderHome();
+        backupModal.classList.add('hidden');
+        showToast('Welcome guide & 2 sample templates added!');
+      }
+
+      addTemplatesBtn.addEventListener('click', loadStarterTemplatesIntoNotes);
+      emptyLoadTemplatesBtn.addEventListener('click', loadStarterTemplatesIntoNotes);
+
+      exportBtn.addEventListener('click', () => {
+        try {
+          const blob = new Blob([JSON.stringify(notes, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `my-notes-backup-${new Date().toISOString().slice(0, 10)}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('Backup file downloaded');
+        } catch (err) {
+          console.error('Export error:', err);
+          showToast('Could not export backup');
+        }
+      });
+
+      importInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (Array.isArray(parsed)) {
+              notes = parsed;
+              saveToStorage();
+              renderHome();
+              backupModal.classList.add('hidden');
+              showToast('Notes restored!');
+            } else {
+              showToast('Invalid backup file');
+            }
+          } catch (err) {
+            showToast('Could not read backup file');
+          }
+        };
+        reader.readAsText(file);
+        importInput.value = '';
+      });
+
+      // Close modals on backdrop click
+      [backupModal, deleteModal].forEach(modal => {
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) modal.classList.add('hidden');
+        });
+      });
+
+      // --- Initialize App ---
+      buildColorPalettes();
+      setupSvgPointerEvents(shapesSvg, 'page');
+      setupSvgPointerEvents(sketchBoxSvg, 'sketch');
+      loadFromStorage();
+      renderHome();
+    })();
+  </script>
+</body>
+</html>
